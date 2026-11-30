@@ -89,7 +89,7 @@ rated AS (
     WHERE k.order_status = 'delivered'
       AND k.customer_ts IS NOT NULL
       AND k.estimated_ts IS NOT NULL
-      AND purchase_ts IS NOT NULL
+      AND l.review_score BETWEEN 1 AND 5
 )
 SELECT
     CASE WHEN on_time THEN 'avg_rating_on_time' ELSE 'avg_rating_late' END AS kpi,

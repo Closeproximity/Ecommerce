@@ -354,3 +354,17 @@ if __name__ == "__main__":
         print(fn(orders))
     print(rating_comparison(orders, reviews))
     print(f"rating gap (on-time minus late): {rating_gap(orders, reviews):.3f}")
+
+
+def rating_segment_coverage(df, latest_reviews, group_by):
+    """Per segment: eligible delivered orders, orders with a valid rating, excluded."""
+    r = rated_orders(df, latest_reviews)
+    base = df[(df["order_status"] == "delivered")
+              & df["order_delivered_customer_date"].notna()
+              & df["order_estimated_delivery_date"].notna()]
+    total = base.groupby(group_by, dropna=False).size().rename("total_eligible_orders")
+    valid = r.groupby(group_by, dropna=False).size().rename("orders_with_valid_rating")
+    out = pd.concat([total, valid], axis=1).fillna(0).astype(int)
+    out["orders_excluded_missing_or_invalid_rating"] = (
+        out["total_eligible_orders"] - out["orders_with_valid_rating"])
+    return out.reset_index()
