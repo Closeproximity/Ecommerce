@@ -35,9 +35,7 @@ EXPECTED_KPIS = ["avg_delivery_duration_days", "avg_processing_time_days",
                  "avg_rating_on_time", "avg_rating_late", "on_time_rate_pct",
                  "cancellation_rate_pct", "avg_delay_days"]        # raw (unrounded) values must agree to this
 
-SEGMENTS = ["region", "purchase_weekday", "category", "purchase_month"]
-
-
+SEGMENTS = ["region", "state", "purchase_weekday", "category", "purchase_month"]
 # ------------------------------------------------------------------
 # SQL helpers
 # ------------------------------------------------------------------
