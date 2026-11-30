@@ -217,11 +217,37 @@ def avg_processing_time(df, group_by=None):
                "carrier date before purchase (DQ-05)": delivered & before}
     return _finish(df, "avg_processing_time_days", mask, values, "days", reasons, group_by)
 
+def processing_time_sensitivity(df):
+    """Processing time with and without DQ-06 (carrier timestamp before approval)."""
+    base = avg_processing_time(df)
+    delivered = df["order_status"] == "delivered"
+    has_carrier = df["order_delivered_carrier_date"].notna()
+    has_purchase = df["order_purchase_timestamp"].notna()
+    before_purchase = df["order_delivered_carrier_date"] < df["order_purchase_timestamp"]
+    eligible = delivered & has_purchase & has_carrier & ~before_purchase
+    dq06 = df["flag_carrier_before_approval"].astype(bool)
+    excl = df[eligible & ~dq06]
+    kept = df[eligible & dq06]
+    r_excl = avg_processing_time(excl)
+    return {
+        "including_dq06_value": base.value,
+        "including_dq06_n": base.denominator,
+        "excluding_dq06_value": r_excl.value,
+        "excluding_dq06_n": r_excl.denominator,
+        "dq06_orders_in_kpi": int(len(kept)),
+        "difference_days": base.value - r_excl.value,
+    }   
+
 # ------------------------------------------------------------------
 # KPI 3 - Customer rating: on-time vs late delivered orders
 # ------------------------------------------------------------------
 def rated_orders(df, latest_reviews):
-    """Delivered orders with a delivery date, an estimate and a review, + on_time flag."""
+    """Delivered orders with a delivery date, an estimate and a VALID review (1-5).
+
+    Excluded orders are counted separately in out.attrs:
+    without_review (no review row), missing_score (score empty),
+    invalid_score (not a whole number from 1 to 5).
+    """
     base = df[(df["order_status"] == "delivered")
               & df["order_delivered_customer_date"].notna()
               & df["order_estimated_delivery_date"].notna()].copy()
@@ -229,9 +255,22 @@ def rated_orders(df, latest_reviews):
     base["on_time"] = base["delay_days"] <= 0
     base["delivery_group"] = base["on_time"].map({True: "on_time", False: "late"})
     n_base = len(base)
-    out = base.merge(latest_reviews, on="order_id", how="inner", validate="1:1")
-    out.attrs["without_review"] = n_base - len(out)
+
+    merged = base.merge(latest_reviews, on="order_id", how="left",
+                        validate="1:1", indicator=True)
+    no_row = merged["_merge"] == "left_only"
+    score = merged["review_score"]
+    missing_score = ~no_row & score.isna()
+    invalid_score = ~no_row & score.notna() & ~(score.between(1, 5) & (score % 1 == 0))
+    valid = ~no_row & ~missing_score & ~invalid_score
+    assert int(valid.sum() + no_row.sum() + missing_score.sum() + invalid_score.sum()) == n_base
+
+    out = merged[valid].drop(columns="_merge").copy()
+    out["review_score"] = out["review_score"].astype(int)
     out.attrs["eligible_delivered"] = n_base
+    out.attrs["without_review"] = int(no_row.sum())
+    out.attrs["missing_score"] = int(missing_score.sum())
+    out.attrs["invalid_score"] = int(invalid_score.sum())
     return out
 
 
