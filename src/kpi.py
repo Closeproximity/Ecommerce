@@ -83,6 +83,7 @@ def load_reviews(rule="latest", path=RAW / "olist_order_reviews_dataset.csv"):
     The SQL in kpi_queries.sql uses the identical ordering.
     """
     r = pd.read_csv(path, parse_dates=["review_creation_date", "review_answer_timestamp"])
+    r["review_score"] = pd.to_numeric(r["review_score"], errors="coerce")
     if rule == "mean":
         m = r.groupby("order_id", as_index=False)["review_score"].mean()
         return m[["order_id", "review_score"]]
@@ -176,17 +177,22 @@ def _finish(df, name, mask, values, unit, reasons, group_by, agg="mean"):
 def avg_delivery_duration(df, group_by=None):
     """Mean of (customer delivery date - purchase timestamp), in days (decimal).
 
-    Population: status 'delivered' AND a customer delivery date.
-    Excluded: non-delivered orders; delivered orders with no delivery date (DQ-01).
+    Population: status 'delivered' AND purchase timestamp AND customer delivery
+    date present AND delivery not earlier than purchase.
+    Excluded: non-delivered; no delivery date (DQ-01); no purchase timestamp;
+    delivery before purchase (negative duration).
     """
     delivered = df["order_status"] == "delivered"
-    has_date = df["order_delivered_customer_date"].notna()
-    mask = delivered & has_date
+    has_purchase = df["order_purchase_timestamp"].notna()
+    has_delivery = df["order_delivered_customer_date"].notna()
+    negative = df["order_delivered_customer_date"] < df["order_purchase_timestamp"]
+    mask = delivered & has_purchase & has_delivery & ~negative
     values = _days(df["order_delivered_customer_date"], df["order_purchase_timestamp"])
     reasons = {"not delivered": ~delivered,
-               "delivered but no delivery date (DQ-01)": delivered & ~has_date}
+               "delivered but no delivery date (DQ-01)": delivered & ~has_delivery,
+               "delivered but no purchase timestamp": delivered & ~has_purchase,
+               "delivery before purchase (negative duration)": delivered & negative}
     return _finish(df, "avg_delivery_duration_days", mask, values, "days", reasons, group_by)
-
 
 # ------------------------------------------------------------------
 # KPI 2 - Average order processing time (days)
@@ -194,19 +200,22 @@ def avg_delivery_duration(df, group_by=None):
 def avg_processing_time(df, group_by=None):
     """Mean of (carrier handover timestamp - purchase timestamp), in days (decimal).
 
-    Population: status 'delivered' AND a carrier date AND carrier date >= purchase.
-    Excluded: non-delivered; no carrier date (DQ-03); carrier before purchase (DQ-05).
+    Population: status 'delivered' AND purchase timestamp AND carrier date present
+    AND carrier date >= purchase.
+    Excluded: non-delivered; no carrier date (DQ-03); no purchase timestamp;
+    carrier before purchase (DQ-05). DQ-06 is kept (see sensitivity analysis).
     """
     delivered = df["order_status"] == "delivered"
+    has_purchase = df["order_purchase_timestamp"].notna()
     has_carrier = df["order_delivered_carrier_date"].notna()
     before = df["order_delivered_carrier_date"] < df["order_purchase_timestamp"]
-    mask = delivered & has_carrier & ~before
+    mask = delivered & has_purchase & has_carrier & ~before
     values = _days(df["order_delivered_carrier_date"], df["order_purchase_timestamp"])
     reasons = {"not delivered": ~delivered,
                "delivered but no carrier date (DQ-03)": delivered & ~has_carrier,
+               "delivered but no purchase timestamp": delivered & ~has_purchase,
                "carrier date before purchase (DQ-05)": delivered & before}
     return _finish(df, "avg_processing_time_days", mask, values, "days", reasons, group_by)
-
 
 # ------------------------------------------------------------------
 # KPI 3 - Customer rating: on-time vs late delivered orders

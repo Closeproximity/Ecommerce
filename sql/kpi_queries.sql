@@ -46,7 +46,9 @@ SELECT
     COUNT(*) AS denominator
 FROM vw_kpi_orders
 WHERE order_status = 'delivered'
-  AND customer_ts IS NOT NULL;
+  AND purchase_ts IS NOT NULL
+  AND customer_ts IS NOT NULL
+  AND customer_ts >= purchase_ts;
 
 
 -- name: kpi2_avg_processing_time
@@ -58,6 +60,7 @@ SELECT
     COUNT(*) AS denominator
 FROM vw_kpi_orders
 WHERE order_status = 'delivered'
+  AND purchase_ts IS NOT NULL
   AND carrier_ts IS NOT NULL
   AND carrier_ts >= purchase_ts;
 
@@ -86,6 +89,7 @@ rated AS (
     WHERE k.order_status = 'delivered'
       AND k.customer_ts IS NOT NULL
       AND k.estimated_ts IS NOT NULL
+      AND purchase_ts IS NOT NULL
 )
 SELECT
     CASE WHEN on_time THEN 'avg_rating_on_time' ELSE 'avg_rating_late' END AS kpi,
@@ -151,5 +155,6 @@ JOIN latest l ON l.order_id = k.order_id AND l.rn = 1
 WHERE k.order_status = 'delivered'
   AND k.customer_ts IS NOT NULL
   AND k.estimated_ts IS NOT NULL
+  AND l.review_score BETWEEN 1 AND 5
 GROUP BY l.review_score
 ORDER BY l.review_score;
