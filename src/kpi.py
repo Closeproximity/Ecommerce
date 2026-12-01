@@ -152,6 +152,9 @@ def _delay_days(df):
 
 def _finish(df, name, mask, values, unit, reasons, group_by, agg="mean"):
     """Build KPIResult (no group_by) or a segment table (group_by)."""
+    bad = mask & values.isna()
+    if bad.any():
+        raise ValueError(f"{name}: {int(bad.sum())} eligible orders have a missing value")
     if group_by is None:
         v = values[mask]
         value = v.mean() if agg == "mean" else v.sum()
@@ -364,6 +367,23 @@ def rating_segment_coverage(df, latest_reviews, group_by):
               & df["order_estimated_delivery_date"].notna()]
     total = base.groupby(group_by, dropna=False).size().rename("total_eligible_orders")
     valid = r.groupby(group_by, dropna=False).size().rename("orders_with_valid_rating")
+    out = pd.concat([total, valid], axis=1).fillna(0).astype(int)
+    out["orders_excluded_missing_or_invalid_rating"] = (
+        out["total_eligible_orders"] - out["orders_with_valid_rating"])
+    return out.reset_index()
+
+
+def rating_segment_coverage_by_group(df, latest_reviews, group_by):
+    """Per segment AND delivery group (on_time / late): eligible delivered orders,
+    orders with a valid rating, and orders excluded for a missing or invalid rating."""
+    r = rated_orders(df, latest_reviews)
+    base = df[(df["order_status"] == "delivered")
+              & df["order_delivered_customer_date"].notna()
+              & df["order_estimated_delivery_date"].notna()].copy()
+    base["delivery_group"] = (_delay_days(base) <= 0).map({True: "on_time", False: "late"})
+    keys = [group_by, "delivery_group"]
+    total = base.groupby(keys, dropna=False).size().rename("total_eligible_orders")
+    valid = r.groupby(keys, dropna=False).size().rename("orders_with_valid_rating")
     out = pd.concat([total, valid], axis=1).fillna(0).astype(int)
     out["orders_excluded_missing_or_invalid_rating"] = (
         out["total_eligible_orders"] - out["orders_with_valid_rating"])
