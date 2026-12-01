@@ -242,3 +242,20 @@ def test_no_reviews_means_no_rated_orders():
     r = kpi.rated_orders(df, reviews)
     assert len(r) == 0
     assert r.attrs["eligible_delivered"] == 1 and r.attrs["without_review"] == 1
+
+
+# ---- empty eligible populations ----
+def test_empty_eligible_population_gives_nan_and_zero_denominator():
+    df = make_orders([("a", "shipped", "2018-01-01", "2018-01-02", "2018-01-05", "2018-01-10")])
+    d, p = kpi.avg_delivery_duration(df), kpi.avg_processing_time(df)
+    assert d.denominator == 0 and pd.isna(d.value)
+    assert p.denominator == 0 and pd.isna(p.value)
+
+
+def test_no_reviews_means_no_rated_orders():
+    df = make_orders([("a", *OK)])
+    reviews = pd.DataFrame({"order_id": pd.Series([], dtype=str),
+                            "review_score": pd.Series([], dtype=float)})
+    r = kpi.rated_orders(df, reviews)
+    assert len(r) == 0
+    assert r.attrs["eligible_delivered"] == 1 and r.attrs["without_review"] == 1

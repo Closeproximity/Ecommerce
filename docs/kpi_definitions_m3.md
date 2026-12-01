@@ -87,7 +87,7 @@ KPIs 4-6 follow M1's methodology and stay provisional until M6 confirms them. Th
 
 | KPI | Status | Python value (n) | SQL value (n) | Difference | Result |
 |---|---|---:|---:|---:|---|
-| Avg delivery duration (days) | M3-confirmed | 12.558217 (96,470) | 12.558217 (96,470) | -2.7e-14 | match |
+| Avg delivery duration (days) | M3-confirmed | 12.558217 (96,470) | 12.558217 (96,470) | -5.3e-14 | match |
 | Avg processing time (days) | M3-confirmed | 3.234903 (96,311) | 3.234903 (96,311) | 2.5e-14 | match |
 | Avg rating - on-time | M3-confirmed | 4.290386 (89,443) | 4.290386 (89,443) | 0 | match |
 | Avg rating - late | M3-confirmed | 2.270491 (6,381) | 2.270491 (6,381) | 0 | match |
