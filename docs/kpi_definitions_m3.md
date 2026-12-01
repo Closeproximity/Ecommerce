@@ -106,7 +106,7 @@ Sanity check from `docs/delivery_kpi_methodology.md`: delivery duration 12.56 da
 `kpi.avg_delivery_duration(df, group_by=...)` (and the other KPI functions) accept any of: `region` (5 Brazilian regions from `customer_state`), `state`, `purchase_weekday`, `purchase_month`, `category`. Reports are written to `reports/tables/segments_<segment>_<kpi>.csv` for duration, processing and rating, for all five segments (including the three state files).
 
 - Duration and processing tables show orders in the segment, orders used (the denominator) and orders excluded.
-- Rating tables have one row per segment **and delivery group** (`on_time` / `late`). Coverage is calculated separately for each group: `total_eligible_orders`, `orders_with_valid_rating` and `orders_excluded_missing_or_invalid_rating`.
+- Rating tables have one row per segment **and delivery group** (`on_time` / `late`). Coverage is calculated separately for each group: `total_eligible_orders`, `orders_with_valid_rating` and `orders_excluded_missing_or_invalid_rating`. A segment/group with eligible orders but no valid review is kept in the table (0 valid ratings, empty `avg_rating`).
 - Category = category of the highest-priced item in the order (ties: lowest item id). This is a **proxy**: an order can contain items from several categories, and only the highest-priced item decides. No category becomes `unknown` (DQ-11), no items becomes `no_items` (DQ-09).
 - **Carrier is not available**: the dataset has no carrier/courier identifier (`seller_id` is the seller, not the carrier), so no carrier segment is produced.
 

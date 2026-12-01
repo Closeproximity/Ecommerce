@@ -179,10 +179,8 @@ def main(use_sql=True):
         for seg in SEGMENTS:
             for name, fn in [("duration", kpi.avg_delivery_duration), ("processing", kpi.avg_processing_time)]:
                 fn(orders, group_by=seg).to_csv(TABLES / f"segments_{seg}_{name}.csv", index=False)
-            rc_seg = kpi.rating_comparison(orders, reviews, group_by=seg)
-            cov = kpi.rating_segment_coverage_by_group(orders, reviews, seg)
-            rc_seg.merge(cov, on=[seg, "delivery_group"], how="left").to_csv(
-                TABLES / f"segments_{seg}_rating.csv", index=False)
+            kpi.rating_segment_table(orders, reviews, seg).to_csv(
+            TABLES / f"segments_{seg}_rating.csv", index=False)
 
         # --- hand check ---
         hand_check_sample(orders).to_csv(TABLES / "hand_check_10_orders.csv", index=False)

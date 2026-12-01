@@ -388,3 +388,15 @@ def rating_segment_coverage_by_group(df, latest_reviews, group_by):
     out["orders_excluded_missing_or_invalid_rating"] = (
         out["total_eligible_orders"] - out["orders_with_valid_rating"])
     return out.reset_index()
+
+
+def rating_segment_table(df, latest_reviews, group_by):
+    """Rating KPI per segment and delivery group (on_time / late).
+
+    Built from the coverage table, so a segment/group with eligible orders but no
+    valid review is kept: orders = 0 and avg_rating is empty."""
+    cov = rating_segment_coverage_by_group(df, latest_reviews, group_by)
+    rc = rating_comparison(df, latest_reviews, group_by=group_by)
+    out = cov.merge(rc, on=[group_by, "delivery_group"], how="left")
+    out["orders"] = out["orders"].fillna(0).astype(int)
+    return out

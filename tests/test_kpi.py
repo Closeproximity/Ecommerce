@@ -244,18 +244,16 @@ def test_no_reviews_means_no_rated_orders():
     assert r.attrs["eligible_delivered"] == 1 and r.attrs["without_review"] == 1
 
 
-# ---- empty eligible populations ----
-def test_empty_eligible_population_gives_nan_and_zero_denominator():
-    df = make_orders([("a", "shipped", "2018-01-01", "2018-01-02", "2018-01-05", "2018-01-10")])
-    d, p = kpi.avg_delivery_duration(df), kpi.avg_processing_time(df)
-    assert d.denominator == 0 and pd.isna(d.value)
-    assert p.denominator == 0 and pd.isna(p.value)
-
-
-def test_no_reviews_means_no_rated_orders():
-    df = make_orders([("a", *OK)])
-    reviews = pd.DataFrame({"order_id": pd.Series([], dtype=str),
-                            "review_score": pd.Series([], dtype=float)})
-    r = kpi.rated_orders(df, reviews)
-    assert len(r) == 0
-    assert r.attrs["eligible_delivered"] == 1 and r.attrs["without_review"] == 1
+# ---- rating segment coverage edge case ----
+def test_segment_with_eligible_orders_but_no_valid_review_is_kept():
+    df = make_orders([("o1", *OK), ("o2", *OK)])
+    df["state"] = ["SP", "RJ"]
+    reviews = pd.DataFrame({"order_id": ["o1"], "review_score": [5.0]})
+    t = kpi.rating_segment_table(df, reviews, "state").set_index(["state", "delivery_group"])
+    rj = t.loc[("RJ", "on_time")]
+    assert rj["total_eligible_orders"] == 1
+    assert rj["orders_with_valid_rating"] == 0
+    assert rj["orders_excluded_missing_or_invalid_rating"] == 1
+    assert rj["orders"] == 0 and pd.isna(rj["avg_rating"])
+    sp = t.loc[("SP", "on_time")]
+    assert sp["orders_with_valid_rating"] == 1 and sp["avg_rating"] == 5.0
