@@ -89,7 +89,7 @@ rated AS (
     WHERE k.order_status = 'delivered'
       AND k.customer_ts IS NOT NULL
       AND k.estimated_ts IS NOT NULL
-      AND l.review_score BETWEEN 1 AND 5
+      AND l.review_score IN (1, 2, 3, 4, 5)
 )
 SELECT
     CASE WHEN on_time THEN 'avg_rating_on_time' ELSE 'avg_rating_late' END AS kpi,
@@ -155,6 +155,6 @@ JOIN latest l ON l.order_id = k.order_id AND l.rn = 1
 WHERE k.order_status = 'delivered'
   AND k.customer_ts IS NOT NULL
   AND k.estimated_ts IS NOT NULL
-  AND l.review_score BETWEEN 1 AND 5
+  AND l.review_score IN (1, 2, 3, 4, 5)
 GROUP BY l.review_score
 ORDER BY l.review_score;
